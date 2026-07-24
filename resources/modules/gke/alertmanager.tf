@@ -4,7 +4,6 @@ locals {
   gmp_rule_evaluator_web_port = 9091
 }
 
-
 resource "kubernetes_service_account_v1" "gmp_rule_evaluator_ksa" {
   metadata {
     name      = "${var.name}-gmp-rule-evaluator-ksa"
@@ -250,7 +249,7 @@ resource "kubernetes_deployment_v1" "gmp_rule_evaluator" {
   }
 
   spec {
-    replicas = 1 # Must be exactly 1 to avoid duplicate evaluation/alert firing rings
+    replicas = 2 # For HA mode
 
     selector {
       match_labels = {
@@ -405,6 +404,16 @@ resource "kubernetes_deployment_v1" "gmp_rule_evaluator" {
             name       = "gmp-rule-evaluator-otel-collector-config-volume"
             mount_path = "/etc/otelcol-contrib"
           }
+
+          env {
+            name = "SERVICE_INSTANCE"
+            value_from {
+              field_ref {
+                field_path = "metadata.name"
+              }
+            }
+          }
+
         }
 
         volume {
@@ -441,7 +450,6 @@ resource "kubernetes_secret_v1" "gmp_git_prometheus_rule_sync_secret" {
     token    = var.git_prometheus_rules_pat
   }
 }
-
 
 resource "kubernetes_secret_v1" "gmp_git_prometheus_config_sync_secret" {
 
