@@ -24,7 +24,7 @@ labels:
 history:
   rewrite:
     - source: '(.*)'
-      uri: 'http://127.0.0.1:9090'
+      uri: 'http://localhost:9090'
 EOF
   }
 }
