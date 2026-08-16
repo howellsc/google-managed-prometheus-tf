@@ -1,12 +1,12 @@
-resource "kubernetes_service_account_v1" "gmp_datasource_syncer_ksa" {
-  metadata {
-    name      = "${var.name}-gmp-datasource-syncer-ksa"
-    namespace = kubernetes_namespace_v1.observability_namespace.metadata[0].name
-    annotations = {
-      "iam.gke.io/gcp-service-account" = google_service_account.gmp_datasource_syncer_gsa.email
-    }
-  }
-}
+# resource "kubernetes_service_account_v1" "gmp_datasource_syncer_ksa" {
+#   metadata {
+#     name      = "${var.name}-gmp-datasource-syncer-ksa"
+#     namespace = kubernetes_namespace_v1.observability_namespace.metadata[0].name
+#     annotations = {
+#       "iam.gke.io/gcp-service-account" = google_service_account.gmp_datasource_syncer_gsa.email
+#     }
+#   }
+# }
 
 resource "kubernetes_service_account_v1" "grafana_ksa" {
   metadata {
@@ -18,78 +18,78 @@ resource "kubernetes_service_account_v1" "grafana_ksa" {
   }
 }
 
-resource "kubernetes_cron_job_v1" "prometheus_gmp_datasource_syncer" {
-  metadata {
-    name      = "${var.name}-gmp-datasource-syncer"
-    namespace = kubernetes_namespace_v1.observability_namespace.metadata[0].name
-  }
-
-  spec {
-
-    schedule = "*/15 * * * *"
-
-    successful_jobs_history_limit = 3
-    failed_jobs_history_limit = 1
-
-    concurrency_policy = "Forbid"
-
-    job_template {
-
-      metadata {
-        labels = {
-          app = "${var.name}-gmp-datasource-syncer"
-        }
-      }
-
-      spec {
-
-        template {
-
-          metadata {
-            labels = {
-              app = "${var.name}-gmp-datasource-syncer"
-            }
-          }
-
-          spec {
-
-            service_account_name = kubernetes_service_account_v1.gmp_datasource_syncer_ksa.metadata[0].name
-
-            container {
-              image = "gke.gcr.io/prometheus-engine/datasource-syncer:v0.18.1-gke.0"
-              name  = "${var.name}-gmp-datasource-syncer"
-
-              args = [
-                "--grafana-api-endpoint=http://${var.name}-grafana-service",
-                "--project-id=${var.project_id}",
-                "--datasource-uids=",
-                "--grafana-api-token="
-              ]
-
-              security_context {
-                allow_privilege_escalation = false
-                capabilities {
-                  drop = ["ALL"]
-                }
-                run_as_non_root           = false
-                read_only_root_filesystem = true
-                run_as_user               = "1000"
-              }
-            }
-
-            toleration {
-              effect   = "NoSchedule"
-              key      = "kubernetes.io/arch"
-              operator = "Equal"
-              value    = "amd64"
-            }
-          }
-        }
-      }
-    }
-
-  }
-}
+# resource "kubernetes_cron_job_v1" "prometheus_gmp_datasource_syncer" {
+#   metadata {
+#     name      = "${var.name}-gmp-datasource-syncer"
+#     namespace = kubernetes_namespace_v1.observability_namespace.metadata[0].name
+#   }
+#
+#   spec {
+#
+#     schedule = "*/15 * * * *"
+#
+#     successful_jobs_history_limit = 3
+#     failed_jobs_history_limit     = 1
+#
+#     concurrency_policy = "Forbid"
+#
+#     job_template {
+#
+#       metadata {
+#         labels = {
+#           app = "${var.name}-gmp-datasource-syncer"
+#         }
+#       }
+#
+#       spec {
+#
+#         template {
+#
+#           metadata {
+#             labels = {
+#               app = "${var.name}-gmp-datasource-syncer"
+#             }
+#           }
+#
+#           spec {
+#
+#             service_account_name = kubernetes_service_account_v1.gmp_datasource_syncer_ksa.metadata[0].name
+#
+#             container {
+#               image = "gke.gcr.io/prometheus-engine/datasource-syncer:v0.18.1-gke.0"
+#               name  = "${var.name}-gmp-datasource-syncer"
+#
+#               args = [
+#                 "--grafana-api-endpoint=http://${var.name}-grafana-service",
+#                 "--project-id=${var.project_id}",
+#                 "--datasource-uids=",
+#                 "--grafana-api-token="
+#               ]
+#
+#               security_context {
+#                 allow_privilege_escalation = false
+#                 capabilities {
+#                   drop = ["ALL"]
+#                 }
+#                 run_as_non_root           = false
+#                 read_only_root_filesystem = true
+#                 run_as_user               = "1000"
+#               }
+#             }
+#
+#             toleration {
+#               effect   = "NoSchedule"
+#               key      = "kubernetes.io/arch"
+#               operator = "Equal"
+#               value    = "amd64"
+#             }
+#           }
+#         }
+#       }
+#     }
+#
+#   }
+# }
 
 resource "kubernetes_deployment_v1" "grafana" {
   metadata {
@@ -263,6 +263,131 @@ service:
       exporters: [googlemanagedprometheus]
 EOF
   }
+}
+
+
+resource "kubernetes_deployment_v1" "gmp_frontend_proxy" {
+
+  metadata {
+    name      = "${var.name}-gmp-frontend-proxy"
+    namespace = kubernetes_namespace_v1.observability_namespace.metadata[0].name
+  }
+  spec {
+    replicas = 2
+    selector {
+      match_labels = {
+        app = "${var.name}-gmp-frontend-proxy"
+      }
+    }
+    template {
+      metadata {
+        labels = {
+          app = "${var.name}-gmp-frontend-proxy"
+        }
+      }
+      spec {
+        service_account_name = kubernetes_service_account_v1.grafana_ksa.metadata[0].name
+
+        # Container 1: The Grafana Application
+        container {
+          name  = "${var.name}-gmp-frontend-proxy"
+          image = "gcr.io/gke-release/prometheus-engine/frontend:amd64-v0.19.0-gke.2"
+
+          args = [
+            "-web.listen-address=0.0.0.0:9090",
+            "-query.project-id=${var.project_id}"
+          ]
+
+          port {
+            name           = "http"
+            container_port = 9090
+          }
+
+          readiness_probe {
+            http_get {
+              path = "/-/ready"
+              port = 9090
+            }
+            initial_delay_seconds = 5
+            period_seconds        = 10
+          }
+
+          liveness_probe {
+            http_get {
+              path = "/-/healthy"
+              port = 9090
+            }
+            initial_delay_seconds = 10
+            period_seconds        = 15
+          }
+
+          resources {
+            limits = {
+              cpu    = "250m"
+              memory = "512Mi"
+            }
+            requests = {
+              cpu    = "100m"
+              memory = "128Mi"
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+resource "kubernetes_horizontal_pod_autoscaler_v2" "gmp_frontend_proxy_hpa" {
+  metadata {
+    name      = "${var.name}-gmp-frontend-proxy-hpa"
+    namespace = kubernetes_namespace_v1.observability_namespace.metadata[0].name
+    labels = {
+      app = "${var.name}-gmp-frontend-proxy-hpa"
+    }
+  }
+  spec {
+    min_replicas = 2
+    max_replicas = 10
+    scale_target_ref {
+      api_version = "apps/v1"
+      kind        = "Deployment"
+      name        = "${var.name}-gmp-frontend-proxy"
+    }
+    metric {
+      type = "Resource"
+      resource {
+        name = "cpu"
+        target {
+          type                = "Utilization"
+          average_utilization = 80
+        }
+      }
+    }
+  }
+}
+
+resource "kubernetes_service_v1" "gmp_frontend_proxy_service" {
+  metadata {
+    name      = "${var.name}-gmp-frontend-proxy"
+    namespace = kubernetes_namespace_v1.observability_namespace.metadata[0].name
+    labels = {
+      app = "${var.name}-gmp-frontend-proxy"
+    }
+  }
+  spec {
+    selector = {
+      app = "${var.name}-gmp-frontend-proxy"
+    }
+    port {
+      name        = "http"
+      port        = 9090
+      target_port = 9090
+      protocol    = "TCP"
+    }
+    type = "ClusterIP"
+  }
+
+  depends_on = [time_sleep.wait_service_cleanup]
 }
 
 # Store the generated DB password securely in K8s

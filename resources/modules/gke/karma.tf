@@ -24,7 +24,7 @@ labels:
 history:
   rewrite:
     - source: '(.*)'
-      uri: 'http://localhost:9090'
+      uri: 'http://dev-gmp-frontend-proxy:9090'
 EOF
   }
 }
@@ -104,50 +104,6 @@ resource "kubernetes_deployment_v1" "karma" {
             }
             initial_delay_seconds = 5
             period_seconds        = 5
-          }
-        }
-
-        container {
-          name  = "${var.name}-frontend"
-          image = "gke.gcr.io/prometheus-engine/frontend:v0.17.4-gke.1"
-
-          args = [
-            "--web.listen-address=:9090",
-            "--query.project-id=${var.project_id}"
-          ]
-
-          port {
-            name           = "web"
-            container_port = 9090
-          }
-
-          readiness_probe {
-            http_get {
-              path = "/-/ready"
-              port = 9090
-            }
-            initial_delay_seconds = 5
-            period_seconds        = 10
-          }
-
-          liveness_probe {
-            http_get {
-              path = "/-/healthy"
-              port = 9090
-            }
-            initial_delay_seconds = 10
-            period_seconds        = 15
-          }
-
-          resources {
-            limits = {
-              cpu    = "250m"
-              memory = "512Mi"
-            }
-            requests = {
-              cpu    = "100m"
-              memory = "128Mi"
-            }
           }
         }
 
