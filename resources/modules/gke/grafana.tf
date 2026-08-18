@@ -238,7 +238,7 @@ processors:
   batch:
     send_batch_size: 200
     timeout: 5s
-  resourcedetection:
+  resource_detection:
     detectors: [gcp,env]
     timeout: 2s
     override: false
@@ -259,7 +259,7 @@ service:
   pipelines:
     metrics:
       receivers: [prometheus]
-      processors: [resourcedetection, batch]
+      processors: [resource_detection, batch]
       exporters: [googlemanagedprometheus]
 EOF
   }

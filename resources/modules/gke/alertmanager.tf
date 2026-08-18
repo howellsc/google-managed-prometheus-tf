@@ -190,14 +190,14 @@ resource "kubernetes_stateful_set_v1" "alertmanager" {
               }
             }
           }
-          # env {
-          #   name = "K8S_NAMESPACE"
-          #   value_from {
-          #     field_ref {
-          #       field_path = "metadata.namespace"
-          #     }
-          #   }
-          # }
+          env {
+            name = "K8S_NAMESPACE"
+            value_from {
+              field_ref {
+                field_path = "metadata.namespace"
+              }
+            }
+          }
         }
 
         volume {
@@ -504,15 +504,15 @@ processors:
   batch:
     send_batch_size: 200
     timeout: 5s
-  # resource:
-  #   attributes:
-  #     - key: k8s.pod.name
-  #       value: "$${env:K8S_POD_NAME}"
-  #       action: upsert
-  #     - key: k8s.namespace.name
-  #       value: "$${env:K8S_NAMESPACE}"
-  #       action: upsert
-  resourcedetection:
+  resource:
+    attributes:
+      # - key: k8s.pod.name
+      #   value: "$${env:K8S_POD_NAME}"
+      #   action: upsert
+      - key: k8s.namespace.name
+        value: $${env:K8S_NAMESPACE}
+        action: upsert
+  resource_detection:
     detectors: [gcp,env]
     timeout: 2s
     override: false
@@ -540,7 +540,7 @@ service:
   pipelines:
     metrics:
       receivers: [prometheus]
-      processors: [resourcedetection, batch]
+      processors: [resource_detection, resource, batch]
       exporters: [googlemanagedprometheus]
 EOF
   }
@@ -569,7 +569,7 @@ processors:
   batch:
     send_batch_size: 200
     timeout: 5s
-  resourcedetection:
+  resource_detection:
     detectors: [gcp,env]
     timeout: 2s
     override: false
@@ -590,7 +590,7 @@ service:
   pipelines:
     metrics:
       receivers: [prometheus]
-      processors: [resourcedetection, batch]
+      processors: [resource_detection, batch]
       exporters: [googlemanagedprometheus]
 EOF
   }
