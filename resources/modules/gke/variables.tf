@@ -85,15 +85,15 @@ variable "git_alertmanager_config_pat" {
   sensitive = true
 }
 
-# variable "grafana_db_name" {
-#   description = "Grafana Postgres DB Name"
-#   type        = string
-# }
-#
-# variable "grafana_db_password" {
-#   description = "Grafana Postgres DB Password"
-#   type        = string
-# }
+variable "grafana_db_name" {
+  description = "Grafana Postgres DB Name"
+  type        = string
+}
+
+variable "grafana_db_password" {
+  description = "Grafana Postgres DB Password"
+  type        = string
+}
 #
 # variable "grafana_db_admin_password" {
 #   description = "Grafana Postgres DB Admin Password"

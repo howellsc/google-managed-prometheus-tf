@@ -97,7 +97,7 @@ resource "kubernetes_deployment_v1" "grafana" {
     namespace = kubernetes_namespace_v1.observability_namespace.metadata[0].name
   }
   spec {
-    replicas = 1 # <--- Grafana HA (2 pods) enabled because of external DB!
+    replicas = 2 # <--- Grafana HA (2 pods) enabled because of external DB!
     selector {
       match_labels = {
         app = "${var.name}-grafana"
@@ -120,46 +120,46 @@ resource "kubernetes_deployment_v1" "grafana" {
             container_port = 3000
           }
           # Point Grafana to the localhost proxy
-          # env {
-          #   name  = "GF_DATABASE_TYPE"
-          #   value = "postgres"
-          # }
-          # env {
-          #   name  = "GF_DATABASE_HOST"
-          #   value = "127.0.0.1:5432"
-          # }
-          # env {
-          #   name  = "GF_DATABASE_NAME"
-          #   value = "grafana"
-          # }
-          # env {
-          #   name  = "GF_DATABASE_USER"
-          #   value = "grafana"
-          # }
-          # env {
-          #   name = "GF_DATABASE_PASSWORD"
-          #   value_from {
-          #     secret_key_ref {
-          #       name = kubernetes_secret_v1.grafana_db_credentials.metadata[0].name
-          #       key  = "password"
-          #     }
-          #   }
-          # }
+          env {
+            name  = "GF_DATABASE_TYPE"
+            value = "postgres"
+          }
+          env {
+            name  = "GF_DATABASE_HOST"
+            value = "127.0.0.1:5432"
+          }
+          env {
+            name  = "GF_DATABASE_NAME"
+            value = "${var.name}-grafana"
+          }
+          env {
+            name  = "GF_DATABASE_USER"
+            value = "grafana"
+          }
+          env {
+            name = "GF_DATABASE_PASSWORD"
+            value_from {
+              secret_key_ref {
+                name = kubernetes_secret_v1.grafana_db_credentials.metadata[0].name
+                key  = "password"
+              }
+            }
+          }
         }
 
         # # Container 2: Cloud SQL Auth Proxy Sidecar
-        # container {
-        #   name  = "cloud-sql-proxy"
-        #   image = "gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.11.0"
-        #   # Run proxy to connect to our specific DB over Private IP
-        #   args = [
-        #     "--private-ip",
-        #     "${var.project_id}:${var.region}:${var.grafana_db_name}"
-        #   ]
-        #   security_context {
-        #     run_as_non_root = true
-        #   }
-        # }
+        container {
+          name  = "cloud-sql-proxy"
+          image = "gcr.io/cloud-sql-connectors/cloud-sql-proxy:2.11.0"
+          # Run proxy to connect to our specific DB over Private IP
+          args = [
+            "--private-ip",
+            "${var.project_id}:${var.region}:${var.grafana_db_name}"
+          ]
+          security_context {
+            run_as_non_root = true
+          }
+        }
 
         container {
           name = "${var.name}-grafana-otel-collector"
@@ -391,15 +391,15 @@ resource "kubernetes_service_v1" "gmp_frontend_proxy_service" {
 }
 
 # Store the generated DB password securely in K8s
-# resource "kubernetes_secret_v1" "grafana_db_credentials" {
-#   metadata {
-#     name      = "${var.name}-grafana-db-credentials"
-#     namespace = kubernetes_namespace_v1.observability_namespace.metadata[0].name
-#   }
-#   data = {
-#     password = var.grafana_db_password
-#   }
-# }
+resource "kubernetes_secret_v1" "grafana_db_credentials" {
+  metadata {
+    name      = "${var.name}-grafana-db-credentials"
+    namespace = kubernetes_namespace_v1.observability_namespace.metadata[0].name
+  }
+  data = {
+    password = var.grafana_db_password
+  }
+}
 
 # 2. Store the admin password in K8s Secret
 # resource "kubernetes_secret_v1" "postgres_admin_credentials" {

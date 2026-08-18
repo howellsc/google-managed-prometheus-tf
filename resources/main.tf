@@ -25,13 +25,13 @@ resource "google_storage_bucket" "external_state" {
   uniform_bucket_level_access = true
 }
 
-# module "cloud_sql" {
-#   source                    = "./modules/cloud/sql"
-#   name                      = var.name
-#   region                    = var.region
-#   vpc_name                  = module.vpc_network.vpc_name
-#   private_vpc_connection_id = module.vpc_network.private_vpc_connection_id
-# }
+module "cloud_sql" {
+  source                    = "./modules/cloud/sql"
+  name                      = var.name
+  region                    = var.region
+  vpc_name                  = module.vpc_network.vpc_name
+  private_vpc_connection_id = module.vpc_network.private_vpc_connection_id
+}
 
 module "vpc_network" {
   source = "./modules/vpc"
@@ -59,7 +59,7 @@ module "gke" {
   git_alertmanager_config_pat       = var.gitlab_pat
   git_alertmanager_config_url       = "${local.gitlab_url_prefix}/alertmanager-config.git"
   git_alertmanager_config_ref       = local.gitlab_main_branch
-  # grafana_db_name                   = module.cloud_sql.grafana_db_name
-  # grafana_db_password               = module.cloud_sql.grafana_db_password
+  grafana_db_name                   = module.cloud_sql.grafana_db_name
+  grafana_db_password               = module.cloud_sql.grafana_db_password
   # grafana_db_admin_password         = module.cloud_sql.grafana_db_admin_password
 }
