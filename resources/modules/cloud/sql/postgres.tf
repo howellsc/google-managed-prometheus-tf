@@ -22,6 +22,8 @@ resource "google_sql_database_instance" "grafana_db" {
       enable_private_path_for_google_cloud_services = true
     }
   }
+
+  deletion_protection = false
 }
 
 resource "google_sql_database" "grafana" {
@@ -38,6 +40,13 @@ resource "google_sql_user" "grafana_user" {
   name     = "grafana"
   instance = google_sql_database_instance.grafana_db.name
   password = random_password.grafana_db_password.result
+}
+
+resource "google_sql_user" "grafana_user_ro" {
+  name     = "grafana-ro"
+  instance = google_sql_database_instance.grafana_db.name
+  password = "grafana-ro"
+  database_roles = ["cloudsqlsuperuser"]
 }
 
 # resource "random_password" "postgres_admin_password" {
