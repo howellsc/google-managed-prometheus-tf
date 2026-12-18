@@ -437,6 +437,31 @@ resource "kubernetes_deployment_v1" "gmp_rule_evaluator" {
   }
 }
 
+resource "kubernetes_service_v1" "gmp_rule_evaluator_service" {
+  metadata {
+    name      = "${var.name}-gmp-rule-evaluator"
+    namespace = kubernetes_namespace_v1.observability_namespace.metadata[0].name
+    labels = {
+      app = "${var.name}-gmp-rule-evaluator"
+    }
+  }
+
+  spec {
+    selector = {
+      app = "${var.name}-gmp-rule-evaluator"
+    }
+
+    port {
+      port        = "9091"
+      target_port = "9091"
+    }
+
+    # "None" defines it as headless, creating direct DNS paths for each pod instance
+    cluster_ip = "None"
+  }
+}
+
+
 resource "kubernetes_secret_v1" "gmp_git_prometheus_rule_sync_secret" {
 
   metadata {
